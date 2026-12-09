@@ -1,0 +1,14 @@
+<!--
+  Added to the Wazuh agent's /var/ossec/etc/ossec.conf on Kali, inside <ossec_config>.
+  It makes the agent read the DVWA web server's access log and send it to the manager.
+
+  DVWA runs in Docker, so the container's Apache log has to be visible on the Kali host
+  first (for example a bind mount of the container's /var/log/apache2 to a host folder).
+  Set <location> to wherever that log ends up on the host.
+
+  After editing: sudo systemctl restart wazuh-agent
+-->
+<localfile>
+  <log_format>apache</log_format>
+  <location>/path/to/dvwa/logs/access.log</location>
+</localfile>
