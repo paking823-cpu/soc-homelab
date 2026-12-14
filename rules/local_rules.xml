@@ -1,0 +1,48 @@
+<!--
+  Custom Wazuh rules for the DVWA lab.
+
+  Why: the built-in rule 31106 fires for SQL injection, XSS and path traversal all
+  the same ("A web attack returned code 200"). These child rules sit on top of 31106
+  and split it by attack type, so the alert itself says which attack it was and
+  raises the level, instead of the analyst reading the raw URL every time.
+
+  Deploy on the MANAGER (192.168.64.2):
+    sudo cp local_rules.xml /var/ossec/etc/rules/local_rules.xml   # or merge into it
+    sudo systemctl restart wazuh-manager
+
+  Test without re-attacking: see docs/custom-rules.md (uses wazuh-logtest).
+-->
+<group name="web,attack,dvwa,">
+
+  <rule id="100310" level="10">
+    <if_sid>31106</if_sid>
+    <field name="url" type="pcre2">(?i)(union(\s|\+|%20)+select|information_schema|%27\s*or|'\s*or\s*'1'='1|\bor\b\s+1=1)</field>
+    <description>DVWA: SQL injection attempt against $(url)</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>attack,sql_injection,</group>
+  </rule>
+
+  <rule id="100311" level="10">
+    <if_sid>31106</if_sid>
+    <field name="url" type="pcre2">(?i)(%3Cscript|&lt;script|onerror=|onload=|javascript:|%3Cimg)</field>
+    <description>DVWA: reflected XSS attempt against $(url)</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>attack,xss,</group>
+  </rule>
+
+  <rule id="100312" level="10">
+    <if_sid>31106</if_sid>
+    <field name="url" type="pcre2">(?i)(\.\./|%2e%2e%2f|%2e%2e/|etc/passwd|boot\.ini|/proc/self)</field>
+    <description>DVWA: path traversal / local file inclusion attempt against $(url)</description>
+    <mitre>
+      <id>T1190</id>
+      <id>T1083</id>
+    </mitre>
+    <group>attack,path_traversal,</group>
+  </rule>
+
+</group>

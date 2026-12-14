@@ -1,4 +1,4 @@
-# Real Wazuh alerts for the DVWA attacks
+# Wazuh alerts for the DVWA attacks
 # Pulled from /var/ossec/logs/alerts/alerts.json on the manager (192.168.64.2).
 # All three web attacks were forwarded by the Kali agent (id 002, KALI-ATTACKER,
 # 192.168.64.4), decoded by web-accesslog, and alerted under the same rule.
@@ -17,7 +17,7 @@ Path traversal    yes      /vulnerabilities/fi/?page=../../../../../../etc/passw
 
 Note: Wazuh's default ruleset flags all three as the same web-attack rule (31106,
 T1190). It does not split SQLi / XSS / traversal into separate signatures at default
-ruleset level — a real triage point: the analyst reads the URL in the alert to tell
+ruleset level — a triage point: the analyst reads the URL in the alert to tell
 them apart. Writing custom rules to classify each is a planned next step.
 
 --- Raw alert records (alerts.json) ---
@@ -40,5 +40,5 @@ Win event  Wazuh rule  Level  Description                          ATT&CK
 
 --- Raw alert records (trimmed to key fields) ---
 
-{"rule":{"level":8,"description":"User account enabled or created","id":"60109","mitre":{"id":["T1098"],"tactic":["Persistence"],"technique":["Account Manipulation"]}},"agent":{"id":"001","name":"WIN11-VICTIM","ip":"192.168.64.3"},"decoder":{"name":"windows_eventchannel"},"data":{"win":{"system":{"eventID":"4720","channel":"Security","message":"A user account was created."},"eventdata":{"targetUserName":"labtest","subjectUserName":"WIN-G9BOI94ONG6$"}}}}
-{"rule":{"level":8,"description":"User account disabled or deleted","id":"60111","mitre":{"id":["T1098","T1531"],"tactic":["Persistence","Impact"],"technique":["Account Manipulation","Account Access Removal"]}},"agent":{"id":"001","name":"WIN11-VICTIM","ip":"192.168.64.3"},"decoder":{"name":"windows_eventchannel"},"data":{"win":{"system":{"eventID":"4726","channel":"Security","message":"A user account was deleted."},"eventdata":{"targetUserName":"labtest","subjectUserName":"WIN-G9BOI94ONG6$"}}}}
+{"rule":{"level":8,"description":"User account enabled or created","id":"60109","mitre":{"id":["T1098"],"tactic":["Persistence"],"technique":["Account Manipulation"]}},"agent":{"id":"001","name":"WIN11-VICTIM","ip":"192.168.64.3"},"decoder":{"name":"windows_eventchannel"},"data":{"win":{"system":{"eventID":"4720","channel":"Security","message":"A user account was created."},"eventdata":{"targetUserName":"labtest","subjectUserName":"WIN11-VICTIM$"}}}}
+{"rule":{"level":8,"description":"User account disabled or deleted","id":"60111","mitre":{"id":["T1098","T1531"],"tactic":["Persistence","Impact"],"technique":["Account Manipulation","Account Access Removal"]}},"agent":{"id":"001","name":"WIN11-VICTIM","ip":"192.168.64.3"},"decoder":{"name":"windows_eventchannel"},"data":{"win":{"system":{"eventID":"4726","channel":"Security","message":"A user account was deleted."},"eventdata":{"targetUserName":"labtest","subjectUserName":"WIN11-VICTIM$"}}}}

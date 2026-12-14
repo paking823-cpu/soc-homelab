@@ -9,12 +9,11 @@ DVWA security level: **Low**. All attacks are authenticated. See the session not
 ```bash
 # Find live hosts on the lab subnet
 nmap -sn 192.168.64.0/24
-
-# Full TCP port scan of a host
-nmap -p- 192.168.64.3
 ```
 
-Host discovery returned the live lab hosts (the SIEM, Kali, and the Mac host gateway). The Windows endpoint only answers while its VM is running.
+Host discovery returned the live lab hosts: the Mac host gateway (`.1`), the SIEM (`.2`) and Kali (`.4`). The Windows endpoint (`.3`) was powered off during this capture, so it did not answer — see [../evidence/attack-output.txt](../evidence/attack-output.txt).
+
+A full TCP port scan of a host (`nmap -p- 192.168.64.3`) is the obvious next step, but I have not captured it with the Windows VM up, so I am not claiming a result for it here.
 
 ## 2. SQL injection (DVWA, SQL Injection page)
 

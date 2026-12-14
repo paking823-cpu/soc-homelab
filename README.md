@@ -19,9 +19,11 @@ Everything runs in three virtual machines on an isolated `192.168.64.0/24` netwo
 - [Attacks I ran](#attacks-i-ran)
 - [What reaches the SIEM](#what-reaches-the-siem)
 - [MITRE ATT&CK mapping](#mitre-attck-mapping)
+- [Custom rules and triage](#custom-rules-and-triage)
 - [Problems I hit and how I fixed them](#problems-i-hit-and-how-i-fixed-them)
 - [Reproduce it](#reproduce-it)
 - [What this project shows](#what-this-project-shows)
+- [How this was built](#how-this-was-built)
 - [Repo contents](#repo-contents)
 
 ## Lab layout
@@ -29,10 +31,10 @@ Everything runs in three virtual machines on an isolated `192.168.64.0/24` netwo
 ```mermaid
 flowchart LR
     K["Kali Linux 192.168.64.4<br/>attacker + Wazuh agent"] -- "SQLi, XSS,<br/>path traversal" --> D["DVWA<br/>(Docker on Kali)"]
-    K -- "nmap scan" --> W["Windows 11 192.168.64.3<br/>Wazuh agent + Sysmon"]
+    K -- "nmap host discovery" --> NET(["lab subnet<br/>192.168.64.0/24"])
     D -- "access log" --> K
-    K -- "logs over TCP 1514" --> S["Wazuh 4.14 SIEM<br/>Ubuntu 24.04, 192.168.64.2"]
-    W -- "logs over TCP 1514" --> S
+    K -- "web-attack logs<br/>over TCP 1514" --> S["Wazuh 4.14 SIEM<br/>Ubuntu 24.04, 192.168.64.2"]
+    W["Windows 11 192.168.64.3<br/>Wazuh agent + Sysmon"] -- "Security + Sysmon<br/>over TCP 1514" --> S
 ```
 
 | Machine | OS | IP | Role |
@@ -57,7 +59,7 @@ flowchart LR
 
 All from the Kali box, against machines I own, authenticated to DVWA at security level **Low**. The exact commands and real output are in [docs/attacks.md](docs/attacks.md) and [evidence/attack-output.txt](evidence/attack-output.txt).
 
-| # | Attack | Tool | Real result |
+| # | Attack | Tool | Result |
 |---|---|---|---|
 | 1 | **SQL injection (UNION)** | curl and browser | Dumped all five DVWA users and their MD5 password hashes |
 | 2 | **Reflected XSS** | curl | `<script>` payload echoed back into the page unescaped |
@@ -65,7 +67,7 @@ All from the Kali box, against machines I own, authenticated to DVWA at security
 | 4 | **Recon** | nmap | Host discovery across `192.168.64.0/24` |
 | 5 | **Account tampering** | Windows CLI | Create and delete a local user; the SIEM alerted on both (4720 → rule 60109, 4726 → rule 60111) |
 
-The SQL injection returned the real credential table:
+The SQL injection returned the credential table:
 
 ```
 admin    5f4dcc3b5aa765d61d8327deb882cf99   (password)
@@ -79,7 +81,7 @@ smithy   5f4dcc3b5aa765d61d8327deb882cf99   (password)
 
 ## What reaches the SIEM
 
-Every request against DVWA is written to the Apache access log, and the Wazuh agent on Kali forwards that log to the manager over TCP 1514. I confirmed the agent reads the whole file: its logcollector offset equals the file size, so no attack line is missed.
+Every request against DVWA is written to the Apache access log, and the Wazuh agent on Kali forwards that log to the manager over TCP 1514. I checked that the agent reads the whole file: its logcollector offset equals the file size, so no attack line is missed.
 
 The forwarded attack requests are in [evidence/access-log-attacks.log](evidence/access-log-attacks.log). Decoded, they read:
 
@@ -91,9 +93,11 @@ The forwarded attack requests are in [evidence/access-log-attacks.log](evidence/
 
 All three attacks raised alerts on the manager. The raw records are in [evidence/wazuh-alerts.txt](evidence/wazuh-alerts.txt). Wazuh's default ruleset flagged each one under **rule 31106 "A web attack returned code 200 (success)"**, level 6, mapped to **MITRE T1190 (Exploit Public-Facing Application)**, tagged to the Kali agent. The default ruleset does not split SQLi / XSS / traversal into separate signatures, so to tell them apart I read the URL in each alert. More on that in [docs/detection.md](docs/detection.md).
 
+So I wrote **custom rules** ([rules/local_rules.xml](rules/local_rules.xml)) that sit on top of 31106 and split it into SQL injection (100310), XSS (100311) and path traversal (100312) at level 10, so the attack type shows in the alert. How to deploy and test them with `wazuh-logtest` is in [docs/custom-rules.md](docs/custom-rules.md). For how I read one of these alerts end to end — what I check, my verdict, and what I would do next — see [docs/triage-example.md](docs/triage-example.md).
+
 ## MITRE ATT&CK mapping
 
-| Tactic | Technique | Lab activity | Confirmed in SIEM |
+| Tactic | Technique | Lab activity | Alert in SIEM |
 |---|---|---|---|
 | Reconnaissance | Active Scanning (T1595) | nmap host discovery | not alerted |
 | Initial Access | Exploit Public-Facing Application (T1190) | SQLi, XSS, path traversal vs DVWA | rule 31106 |
@@ -102,6 +106,16 @@ All three attacks raised alerts on the manager. The raw records are in [evidence
 | Impact | Account Access Removal (T1531) | Local user deleted on Windows (4726) | rule 60111 |
 
 Note: Wazuh's default rules map the Windows account events to **T1098 (Account Manipulation)**, and the delete to **T1098 + T1531**. That is what the SIEM actually fired, so that is what I report, rather than the technique I might have picked by hand.
+
+## Custom rules and triage
+
+The default ruleset tells me *that* a web attack happened, not *which*. I wrote three rules in [rules/local_rules.xml](rules/local_rules.xml) that split the generic web-attack rule (31106) into:
+
+- **100310** — SQL injection (`UNION SELECT`, `' OR '1'='1`)
+- **100311** — reflected XSS (`<script>`, `onerror=`)
+- **100312** — path traversal / LFI (`../`, `etc/passwd`)
+
+Each raises the level to 10 and carries the attack type in the alert. [docs/custom-rules.md](docs/custom-rules.md) shows how to deploy them and verify each one with `wazuh-logtest` (no re-attack needed). [docs/triage-example.md](docs/triage-example.md) is a full triage write-up of the SQL-injection alert: what I see, what I check, my verdict, and what I would do next on a production system.
 
 ## Problems I hit and how I fixed them
 
@@ -120,7 +134,7 @@ The full list is in [docs/troubleshooting.md](docs/troubleshooting.md). The ones
 # On Kali: bring DVWA up (recreates the container, publishes port 80, mounts the log)
 scripts/dvwa-up.sh
 
-# Run the authenticated attacks and print the real output
+# Run the authenticated attacks and print the output
 scripts/run-attacks.sh
 ```
 
@@ -132,6 +146,18 @@ scripts/run-attacks.sh
 - **Attack knowledge:** running the attacks myself, debugging them until they actually worked, so I know what the alerts represent.
 - **Detection and triage:** tracing an attack from the payload to the forwarded log to the alert, and mapping it to ATT&CK.
 
+## How this was built
+
+I built and ran this lab myself: installing Wazuh, enrolling the agents, running the
+attacks, debugging them until they worked (the 302 fix was mine), onboarding the log
+sources, and writing the custom rules and the triage note. The alert IDs, levels and
+log lines here are copied from my own running lab.
+
+I used Claude (an AI assistant) as a pair-programmer while writing this up — to
+organise the documentation, draft wording, and sanity-check the rule syntax. Every
+technical claim was produced by, and checked against, the actual lab. I can walk
+through any file or command in this repo.
+
 ## Repo contents
 
 ```
@@ -139,8 +165,12 @@ soc-homelab/
 ├── README.md                      this page
 ├── docs/
 │   ├── attacks.md                 step-by-step attacks and payloads
-│   ├── detection.md               the SIEM side: rules and alert captures
+│   ├── detection.md               the SIEM side: rules and the alerts raised
+│   ├── custom-rules.md            the rules I wrote, and how to test them
+│   ├── triage-example.md          a full triage write-up of one alert
 │   └── troubleshooting.md         problems I hit and the fixes
+├── rules/
+│   └── local_rules.xml            custom Wazuh rules (SQLi / XSS / traversal)
 ├── configs/
 │   └── kali-agent-localfile.xml   the log-source config
 ├── scripts/
@@ -155,4 +185,6 @@ soc-homelab/
 
 ## What's next
 
-I am building an AI triage layer on top of this lab. Wazuh alerts get a plain-English summary and an ATT&CK mapping from the Claude API, and any IP block waits for my approval in Telegram.
+- More custom rules, and tuning out the noise an open DVWA generates.
+- A port scan of the Windows endpoint with the VM up, to add that to the evidence.
+- As a separate project, an AI triage layer that summarises a Wazuh alert and maps it to ATT&CK, with any IP block held for human approval. It is a work in progress and is not part of this repo yet; I will link it here when it is ready.
