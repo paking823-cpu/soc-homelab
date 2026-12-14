@@ -3,12 +3,13 @@
   It makes the agent read the DVWA web server's access log and send it to the manager.
 
   DVWA runs in Docker, so the container's Apache log has to be visible on the Kali host
-  first (for example a bind mount of the container's /var/log/apache2 to a host folder).
-  Set <location> to wherever that log ends up on the host.
+  first. scripts/dvwa-up.sh bind-mounts the container's /var/log/apache2 to
+  /opt/dvwa-logs on the host. Keep exactly one block for this file: a duplicate block
+  sends every event twice.
 
   After editing: sudo systemctl restart wazuh-agent
 -->
 <localfile>
   <log_format>apache</log_format>
-  <location>/path/to/dvwa/logs/access.log</location>
+  <location>/opt/dvwa-logs/access.log</location>
 </localfile>

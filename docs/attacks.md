@@ -2,7 +2,7 @@
 
 Everything here was run inside an isolated lab against machines I own. DVWA is built to be attacked for practice. Do not point any of this at systems you do not have permission to test.
 
-DVWA security level: **Low**. All attacks are authenticated — see the session note at the end, which is the thing most walkthroughs get wrong.
+DVWA security level: **Low**. All attacks are authenticated. See the session note at the end.
 
 ## 1. Recon with nmap
 

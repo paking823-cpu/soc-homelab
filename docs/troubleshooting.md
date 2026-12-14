@@ -30,6 +30,13 @@ The Kali agent's `ossec.conf` had two identical `localfile` blocks pointing at `
 
 **Fix:** remove the duplicate block and `systemctl restart wazuh-agent`. I keep one `localfile` for the access log.
 
+## Sysmon was running but not reaching the SIEM
+
+Sysmon was installed and logging on Windows, but nothing from it showed up in Wazuh. The agent's `ossec.conf` only listed the Application, Security and System event logs.
+
+**Fix:** add an `eventchannel` block for `Microsoft-Windows-Sysmon/Operational` to the Windows agent config and restart `WazuhSvc`. The agent log then shows `Analyzing event log: 'Microsoft-Windows-Sysmon/Operational'`.
+**Lesson:** installing a sensor is not the same as onboarding it. Check the agent log for each source.
+
 ## Agent enrollment failed: "Unable to connect to enrollment service :1515"
 
 The agent config was correct. The Wazuh VM had been suspended when the Mac slept, and only the Kali VM had been resumed, so nothing was listening on 1515.

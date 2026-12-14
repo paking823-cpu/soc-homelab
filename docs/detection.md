@@ -11,7 +11,7 @@ DVWA (Docker)  ->  /opt/dvwa-logs/access.log  ->  Wazuh agent (Kali)  ->  manage
 I confirmed each hop:
 
 - **DVWA writes the request** to the Apache access log. The real attack lines are in [../evidence/access-log-attacks.log](../evidence/access-log-attacks.log).
-- **The Kali agent reads the whole file.** Its logcollector `file_status.json` offset equals the access-log size, so every line is picked up — no gap.
+- **The Kali agent reads the whole file.** Its logcollector `file_status.json` offset equals the access-log size, so every line is picked up.
 - **The agent is connected** to the manager on TCP 1514 (`Connected to the server`).
 
 ## The alerts it raised (confirmed)
