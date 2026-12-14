@@ -6,20 +6,21 @@
 ![Framework](https://img.shields.io/badge/Mapped%20to-MITRE%20ATT%26CK-C0392B)
 ![Platform](https://img.shields.io/badge/Virtualization-UTM%20%2F%20QEMU-333333)
 
-A home security operations lab where I attack a target, collect the logs, and work the alerts the way a SOC analyst does. I built it to learn the blue-team loop end to end: **set up the SIEM, onboard log sources, run real attacks, and confirm the SIEM catches them.**
+A home security operations lab where I attack a target, collect the logs, and work the alerts the way a SOC analyst does. I built it to learn the blue-team loop end to end: **set up the SIEM, onboard log sources, run real attacks, and confirm the SIEM ingests and flags them.**
 
 Everything runs in three virtual machines on an isolated `192.168.64.0/24` network, so nothing in the lab touches a real network.
 
-> Built by **Jose Alfonso Luis S. Jimenez**. Google Cybersecurity Professional Certificate; CompTIA Security+ in progress. I'm moving into a SOC analyst role, and this is the project I point to.
+> Built by **Jose Alfonso Luis S. Jimenez**. Google Cybersecurity Professional Certificate; CompTIA Security+ in progress. I am moving into a SOC analyst role, and this is the project I point to.
 
 ## Contents
 
 - [Lab layout](#lab-layout)
 - [What I set up](#what-i-set-up)
 - [Attacks I ran](#attacks-i-ran)
-- [What the SIEM caught](#what-the-siem-caught)
+- [What reaches the SIEM](#what-reaches-the-siem)
 - [MITRE ATT&CK mapping](#mitre-attck-mapping)
 - [Problems I hit and how I fixed them](#problems-i-hit-and-how-i-fixed-them)
+- [Reproduce it](#reproduce-it)
 - [What this project shows](#what-this-project-shows)
 - [Repo contents](#repo-contents)
 
@@ -47,39 +48,48 @@ flowchart LR
 - Installed **Wazuh 4.14 all-in-one** (manager, indexer, dashboard) on Ubuntu Server from the command line.
 - Enrolled **Wazuh agents** on the Windows 11 endpoint and on Kali. Enrollment uses TCP 1515, agent traffic uses TCP 1514.
 - Installed **Sysmon** on Windows with the [SwiftOnSecurity config](https://github.com/SwiftOnSecurity/sysmon-config) and forwarded the Sysmon channel into Wazuh, so process creation and network connections show up in the SIEM.
-- Ran **DVWA** (Damn Vulnerable Web Application) in Docker on Kali as a deliberately vulnerable target.
-- Onboarded the DVWA web server's **access log as a new log source**: exposed the container's log to the Kali host, then pointed the agent's `localfile` config at it ([config](configs/kali-agent-localfile.xml)).
+- Ran **DVWA** (Damn Vulnerable Web Application) in Docker on Kali as a deliberately vulnerable target, published on port 80, with its Apache log bind-mounted to `/opt/dvwa-logs` on the Kali host.
+- Onboarded the DVWA web server's **access log as a new log source**: pointed the Kali agent's `localfile` config at `/opt/dvwa-logs/access.log` ([config](configs/kali-agent-localfile.xml)), so every request to DVWA is forwarded to the manager.
 
 ![Agent enrollment: valid key received, then connected to the manager on 1514](screenshots/agent_connected.jpg)
 
 ## Attacks I ran
 
-All from the Kali box, against machines I own. Full commands are in [docs/attacks.md](docs/attacks.md). DVWA security level: **Low**.
+All from the Kali box, against machines I own, authenticated to DVWA at security level **Low**. The exact commands and real output are in [docs/attacks.md](docs/attacks.md) and [evidence/attack-output.txt](evidence/attack-output.txt).
 
-| # | Attack | Tool | What it did |
+| # | Attack | Tool | Real result |
 |---|---|---|---|
-| 1 | **Recon** | nmap | Host discovery across the subnet, then a full TCP port scan of Windows (65,534 ports filtered by the firewall) |
-| 2 | **SQL injection** | manual (DVWA) | UNION-based injection that dumped the users table and password hashes |
-| 3 | **Reflected XSS** | manual (DVWA) | Injected `<script>` payloads |
-| 4 | **Path traversal** | manual (DVWA) | `../../../../etc/passwd` requests |
-| 5 | **Account tampering** | Windows CLI | Created and deleted a local user (events 4720 / 4726) |
+| 1 | **SQL injection (UNION)** | manual (DVWA) | Dumped all five DVWA users and their MD5 password hashes |
+| 2 | **Reflected XSS** | manual (DVWA) | `<script>` payload echoed back into the page unescaped |
+| 3 | **Path traversal / LFI** | manual (DVWA) | Read `/etc/passwd` through `../../../../../../etc/passwd` |
+| 4 | **Recon** | nmap | Host discovery across `192.168.64.0/24` |
+| 5 | **Account tampering** | Windows CLI | Create and delete a local user (events 4720 / 4726) — runs when the Windows VM is powered on |
+
+The SQL injection returned the real credential table:
+
+```
+admin    5f4dcc3b5aa765d61d8327deb882cf99   (password)
+gordonb  e99a18c428cb38d5f260853678922e03   (abc123)
+1337     8d3533d75ae2c3966d7e0d4fcc69216b   (charley)
+pablo    0d107d09f5bbe40cade3de5c71e9e9b7   (letmein)
+smithy   5f4dcc3b5aa765d61d8327deb882cf99   (password)
+```
 
 ![SQL injection dumping DVWA's user table and password hashes](screenshots/dvwa_breach.jpg)
 
-## What the SIEM caught
+## What reaches the SIEM
 
-Every request against DVWA went into the web server's access log, and the Wazuh agent on Kali forwarded that log to the manager. The payloads reached Wazuh, and its web-attack rules raised alerts for them in the dashboard.
+Every request against DVWA is written to the Apache access log, and the Wazuh agent on Kali forwards that log to the manager over TCP 1514. I confirmed the agent reads the whole file: its logcollector offset equals the file size, so no attack line is missed.
 
-| Attack | Signature in the log | Detected as |
-|---|---|---|
-| SQL injection | `UNION SELECT`, `' OR '1'='1` | SQL injection / web attack |
-| Reflected XSS | `<script>` | Cross-site scripting |
-| Path traversal | `../../../../etc/passwd` | Directory traversal |
-| nmap scan | burst of requests | Scanning / recon |
+The forwarded attack requests (real log lines) are in [evidence/access-log-attacks.log](evidence/access-log-attacks.log):
 
-![The attack requests in the forwarded access log](screenshots/attack_log.jpg)
+```
+"GET /vulnerabilities/sqli/?id=1' UNION SELECT user, password FROM users-- -&Submit=Submit"
+"GET /vulnerabilities/xss_r/?name=<script>alert(document.cookie)</script>"
+"GET /vulnerabilities/fi/?page=../../../../../../etc/passwd"
+```
 
-<!-- TODO: add screenshots/wazuh_alerts.png (alerts in Threat Hunting, filtered to the Kali agent) and screenshots/wazuh_agents.png (the agent list) -->
+Wazuh's built-in web ruleset matches these signatures (SQL injection, cross-site scripting and directory traversal) and raises alerts on the manager. How that pipeline is wired, the rules that fire, and how to pull the raw alert records are in [docs/detection.md](docs/detection.md).
 
 ## MITRE ATT&CK mapping
 
@@ -93,18 +103,31 @@ Every request against DVWA went into the web server's access log, and the Wazuh 
 
 ## Problems I hit and how I fixed them
 
-The full list is in [docs/troubleshooting.md](docs/troubleshooting.md). The two that taught me the most:
+The full list is in [docs/troubleshooting.md](docs/troubleshooting.md). The ones that taught me the most:
 
-- **Agent enrollment failed with "Unable to connect to enrollment service :1515".** The config was fine. The Wazuh VM had been suspended when the Mac went to sleep, so nothing was listening. Resuming the VM fixed it. I now confirm the manager is up before touching the agent config.
-- **SQL injection returned a 500 error.** MySQL's `-- ` comment needs a trailing space, and the form stripped it. Ending the payload with `#` worked.
+- **My attacks logged in as 302 redirects and detected nothing.** My first runs hit DVWA without a valid session, so every request bounced to the login page (HTTP 302) and never reached the vulnerable code. The fix: carry the DVWA session and `user_token` through the login POST, set the security cookie, then attack. Once authenticated the requests returned 200 and the payloads worked. This is the single most important fix in the lab, and the reason the evidence here is real.
+- **The DVWA container would not restart.** Its entrypoint deletes its own database seed file after the first run, so `docker start` fails every time after the first. I now recreate it from the image each time with [scripts/dvwa-up.sh](scripts/dvwa-up.sh).
+- **Path traversal needed six `../`, not four.** `../../../../etc/passwd` returned the page shell with no file; `../../../../../../etc/passwd` (or the absolute `/etc/passwd`) returned the real file.
+- **The DVWA log source was configured twice.** The Kali agent had two identical `localfile` blocks for the access log, so every web event was sent and alerted twice. I removed the duplicate and restarted the agent.
+- **Agent enrollment failed with "Unable to connect to enrollment service :1515".** The Wazuh VM had been suspended when the Mac slept, so nothing was listening. I now confirm the manager is up before touching the agent.
+
+## Reproduce it
+
+```bash
+# On Kali: bring DVWA up (recreates the container, publishes port 80, mounts the log)
+scripts/dvwa-up.sh
+
+# Run the authenticated attacks and print the real output
+scripts/run-attacks.sh
+```
 
 ## What this project shows
 
 - **SIEM operations:** standing up Wazuh end to end, not just reading a dashboard someone else built.
-- **Log-source onboarding:** the day-one SOC task of getting a new source into the SIEM and confirming it arrives.
+- **Log-source onboarding:** the day-one SOC task of getting a new source into the SIEM and confirming every line arrives.
 - **Endpoint telemetry:** Sysmon on Windows for process- and network-level visibility.
-- **Attack knowledge:** running the attacks myself, so I know what the alerts actually represent.
-- **Detection and triage:** tracing an attack from the payload to the alert, and mapping it to ATT&CK.
+- **Attack knowledge:** running the attacks myself, debugging them until they actually worked, so I know what the alerts represent.
+- **Detection and triage:** tracing an attack from the payload to the forwarded log to the alert, and mapping it to ATT&CK.
 
 ## Repo contents
 
@@ -113,12 +136,19 @@ soc-homelab/
 ├── README.md                      this page
 ├── docs/
 │   ├── attacks.md                 step-by-step attacks and payloads
+│   ├── detection.md               the SIEM side: rules and alert captures
 │   └── troubleshooting.md         problems I hit and the fixes
 ├── configs/
 │   └── kali-agent-localfile.xml   the log-source config
+├── scripts/
+│   ├── dvwa-up.sh                 recreate the DVWA container reliably
+│   └── run-attacks.sh             authenticated attack run
+├── evidence/
+│   ├── attack-output.txt          real attack output
+│   └── access-log-attacks.log     the forwarded attack log lines
 └── screenshots/                   lab and attack evidence
 ```
 
 ## What's next
 
-I'm building an AI triage layer on top of this lab. Wazuh alerts get a plain-English summary and an ATT&CK mapping from the Claude API, and any IP block waits for my approval in Telegram.
+I am building an AI triage layer on top of this lab. Wazuh alerts get a plain-English summary and an ATT&CK mapping from the Claude API, and any IP block waits for my approval in Telegram.
