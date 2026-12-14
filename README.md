@@ -95,6 +95,8 @@ All three attacks raised alerts on the manager. The raw records are in [evidence
 
 So I wrote **custom rules** ([rules/local_rules.xml](rules/local_rules.xml)) that sit on top of 31106 and split it into SQL injection (100310), XSS (100311) and path traversal (100312) at level 10, so the attack type shows in the alert. How to deploy and test them with `wazuh-logtest` is in [docs/custom-rules.md](docs/custom-rules.md). For how I read one of these alerts end to end — what I check, my verdict, and what I would do next — see [docs/triage-example.md](docs/triage-example.md).
 
+![Wazuh Threat Hunting: the web attacks under rule 31106 from the Kali agent](screenshots/wazuh_web_alerts.jpg)
+
 ## MITRE ATT&CK mapping
 
 | Tactic | Technique | Lab activity | Alert in SIEM |

@@ -26,6 +26,8 @@ All three attacks alerted on the manager. The records are in [../evidence/wazuh-
 
 Each alert names the Kali agent (`002 / KALI-ATTACKER / 192.168.64.4`), the `web-accesslog` decoder, and the exact attack URL.
 
+![Wazuh Threat Hunting: six rule 31106 web-attack alerts from the Kali agent](../screenshots/wazuh_web_alerts.jpg)
+
 **A triage note:** Wazuh's default ruleset flags all three under the same rule, **31106 "A web attack returned code 200 (success)"**, mapped to **T1190 Exploit Public-Facing Application**. It does not split SQL injection, XSS and traversal into separate signatures out of the box, so the analyst reads the URL in each alert to tell them apart. To fix that I wrote custom rules that split 31106 into SQLi / XSS / traversal at level 10 — see [custom-rules.md](custom-rules.md) to deploy and test them, and [triage-example.md](triage-example.md) for how I work one of these alerts.
 
 To pull the raw records yourself on the manager:
@@ -44,5 +46,7 @@ The account-tampering commands (`net user labtest ... /add` then `/delete`) rais
 |---|---|---|---|---|
 | 4720 | 60109 | 8 | User account enabled or created | T1098 |
 | 4726 | 60111 | 8 | User account disabled or deleted | T1098, T1531 |
+
+![Wazuh: the 4720 and 4726 account events from the Windows agent](../screenshots/wazuh_windows_alerts.jpg)
 
 Creating the user also produced 4722 (account enabled, rule 60109) and 4738 (account changed, rule 60110). So one `net user /add` is several Security events, which is itself worth knowing when you triage account activity.
