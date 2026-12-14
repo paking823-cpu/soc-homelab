@@ -1,0 +1,27 @@
+# Real Wazuh alerts for the DVWA attacks
+# Pulled from /var/ossec/logs/alerts/alerts.json on the manager (192.168.64.2).
+# All three web attacks were forwarded by the Kali agent (id 002, KALI-ATTACKER,
+# 192.168.64.4), decoded by web-accesslog, and alerted under the same rule.
+
+Rule:    31106  "A web attack returned code 200 (success)"
+Level:   6
+MITRE:   T1190  Exploit Public-Facing Application (Initial Access)
+Agent:   002 / KALI-ATTACKER / 192.168.64.4
+Source:  /opt/dvwa-logs/access.log
+
+Attack            Alerted  URL in the alert
+----------------  -------  ------------------------------------------------------------
+SQL injection     yes      /vulnerabilities/sqli/?id=1' UNION SELECT user, password FROM users-- -
+Reflected XSS     yes      /vulnerabilities/xss_r/?name=<script>alert(document.cookie)</script>
+Path traversal    yes      /vulnerabilities/fi/?page=../../../../../../etc/passwd
+
+Note: Wazuh's default ruleset flags all three as the same web-attack rule (31106,
+T1190). It does not split SQLi / XSS / traversal into separate signatures at default
+ruleset level — a real triage point: the analyst reads the URL in the alert to tell
+them apart. Writing custom rules to classify each is a planned next step.
+
+--- Raw alert records (alerts.json) ---
+
+{"timestamp":"2026-12-14T12:45:21.877Z","rule":{"level":6,"description":"A web attack returned code 200 (success).","id":"31106","mitre":{"id":["T1190"],"tactic":["Initial Access"],"technique":["Exploit Public-Facing Application"]}},"agent":{"id":"002","name":"KALI-ATTACKER","ip":"192.168.64.4"},"manager":{"name":"wazuh"},"full_log":"172.17.0.1 - - [14/Dec/2026:12:45:20 +0000] \"GET /vulnerabilities/sqli/?id=1%27+UNION+SELECT+user%2C+password+FROM+users--+-&Submit=Submit HTTP/1.1\" 200 5284 \"-\" \"SOClab-curl\"","decoder":{"name":"web-accesslog"},"data":{"protocol":"GET","srcip":"172.17.0.1","id":"200","url":"/vulnerabilities/sqli/?id=1%27+UNION+SELECT+user%2C+password+FROM+users--+-&Submit=Submit"},"location":"/opt/dvwa-logs/access.log"}
+{"timestamp":"2026-12-14T12:45:21.880Z","rule":{"level":6,"description":"A web attack returned code 200 (success).","id":"31106","mitre":{"id":["T1190"],"tactic":["Initial Access"],"technique":["Exploit Public-Facing Application"]}},"agent":{"id":"002","name":"KALI-ATTACKER","ip":"192.168.64.4"},"manager":{"name":"wazuh"},"full_log":"172.17.0.1 - - [14/Dec/2026:12:45:20 +0000] \"GET /vulnerabilities/xss_r/?name=%3Cscript%3Ealert%28document.cookie%29%3C%2Fscript%3E HTTP/1.1\" 200 4675 \"-\" \"SOClab-curl\"","decoder":{"name":"web-accesslog"},"data":{"protocol":"GET","srcip":"172.17.0.1","id":"200","url":"/vulnerabilities/xss_r/?name=%3Cscript%3Ealert%28document.cookie%29%3C%2Fscript%3E"},"location":"/opt/dvwa-logs/access.log"}
+{"timestamp":"2026-12-14T12:45:21.882Z","rule":{"level":6,"description":"A web attack returned code 200 (success).","id":"31106","mitre":{"id":["T1190"],"tactic":["Initial Access"],"technique":["Exploit Public-Facing Application"]}},"agent":{"id":"002","name":"KALI-ATTACKER","ip":"192.168.64.4"},"manager":{"name":"wazuh"},"full_log":"172.17.0.1 - - [14/Dec/2026:12:45:20 +0000] \"GET /vulnerabilities/fi/?page=../../../../../../etc/passwd HTTP/1.1\" 200 4523 \"-\" \"SOClab-curl\"","decoder":{"name":"web-accesslog"},"data":{"protocol":"GET","srcip":"172.17.0.1","id":"200","url":"/vulnerabilities/fi/?page=../../../../../../etc/passwd"},"location":"/opt/dvwa-logs/access.log"}

@@ -89,7 +89,7 @@ The forwarded attack requests (real log lines) are in [evidence/access-log-attac
 "GET /vulnerabilities/fi/?page=../../../../../../etc/passwd"
 ```
 
-Wazuh's built-in web ruleset matches these signatures (SQL injection, cross-site scripting and directory traversal) and raises alerts on the manager. How that pipeline is wired, the rules that fire, and how to pull the raw alert records are in [docs/detection.md](docs/detection.md).
+All three attacks raised alerts on the manager — real records in [evidence/wazuh-alerts.txt](evidence/wazuh-alerts.txt). Wazuh's default ruleset flagged each one under **rule 31106 "A web attack returned code 200 (success)"**, level 6, mapped to **MITRE T1190 (Exploit Public-Facing Application)**, tagged to the Kali agent. The default ruleset does not split SQLi / XSS / traversal into separate signatures, so triage reads the URL in the alert — the write-up of that, and custom-rule next steps, is in [docs/detection.md](docs/detection.md).
 
 ## MITRE ATT&CK mapping
 
