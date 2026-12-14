@@ -36,6 +36,13 @@ sudo grep -iE 'sqli|xss_r|etc/passwd' /var/ossec/logs/alerts/alerts.json | tail
 
 The dashboard view of the same alerts is under **Threat Hunting**, filtered to the Kali agent.
 
-## Windows endpoint
+## Windows endpoint (confirmed)
 
-When the Windows 11 VM is running, the account-tampering commands (`net user ... /add` and `/delete`) raise Windows Security events **4720** (account created) and **4726** (account deleted), which the Wazuh agent forwards from the Security channel, alongside Sysmon process-creation events for `net.exe`.
+The account-tampering commands (`net user labtest ... /add` then `/delete`) raised Windows Security events that the Windows agent (`001 / WIN11-VICTIM / 192.168.64.3`) forwarded from the Security channel, decoded by `windows_eventchannel`. Real records are in [../evidence/wazuh-alerts.txt](../evidence/wazuh-alerts.txt).
+
+| Windows event | Wazuh rule | Level | Description | ATT&CK |
+|---|---|---|---|---|
+| 4720 | 60109 | 8 | User account enabled or created | T1098 |
+| 4726 | 60111 | 8 | User account disabled or deleted | T1098, T1531 |
+
+Creating the user also produced 4722 (enabled) and 4738 (changed), both rule 60110/60109. So one `net user /add` is several Security events, which is itself worth knowing when you triage account activity.

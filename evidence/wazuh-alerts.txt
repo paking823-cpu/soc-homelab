@@ -25,3 +25,20 @@ them apart. Writing custom rules to classify each is a planned next step.
 {"timestamp":"2026-12-14T12:45:21.877Z","rule":{"level":6,"description":"A web attack returned code 200 (success).","id":"31106","mitre":{"id":["T1190"],"tactic":["Initial Access"],"technique":["Exploit Public-Facing Application"]}},"agent":{"id":"002","name":"KALI-ATTACKER","ip":"192.168.64.4"},"manager":{"name":"wazuh"},"full_log":"172.17.0.1 - - [14/Dec/2026:12:45:20 +0000] \"GET /vulnerabilities/sqli/?id=1%27+UNION+SELECT+user%2C+password+FROM+users--+-&Submit=Submit HTTP/1.1\" 200 5284 \"-\" \"SOClab-curl\"","decoder":{"name":"web-accesslog"},"data":{"protocol":"GET","srcip":"172.17.0.1","id":"200","url":"/vulnerabilities/sqli/?id=1%27+UNION+SELECT+user%2C+password+FROM+users--+-&Submit=Submit"},"location":"/opt/dvwa-logs/access.log"}
 {"timestamp":"2026-12-14T12:45:21.880Z","rule":{"level":6,"description":"A web attack returned code 200 (success).","id":"31106","mitre":{"id":["T1190"],"tactic":["Initial Access"],"technique":["Exploit Public-Facing Application"]}},"agent":{"id":"002","name":"KALI-ATTACKER","ip":"192.168.64.4"},"manager":{"name":"wazuh"},"full_log":"172.17.0.1 - - [14/Dec/2026:12:45:20 +0000] \"GET /vulnerabilities/xss_r/?name=%3Cscript%3Ealert%28document.cookie%29%3C%2Fscript%3E HTTP/1.1\" 200 4675 \"-\" \"SOClab-curl\"","decoder":{"name":"web-accesslog"},"data":{"protocol":"GET","srcip":"172.17.0.1","id":"200","url":"/vulnerabilities/xss_r/?name=%3Cscript%3Ealert%28document.cookie%29%3C%2Fscript%3E"},"location":"/opt/dvwa-logs/access.log"}
 {"timestamp":"2026-12-14T12:45:21.882Z","rule":{"level":6,"description":"A web attack returned code 200 (success).","id":"31106","mitre":{"id":["T1190"],"tactic":["Initial Access"],"technique":["Exploit Public-Facing Application"]}},"agent":{"id":"002","name":"KALI-ATTACKER","ip":"192.168.64.4"},"manager":{"name":"wazuh"},"full_log":"172.17.0.1 - - [14/Dec/2026:12:45:20 +0000] \"GET /vulnerabilities/fi/?page=../../../../../../etc/passwd HTTP/1.1\" 200 4523 \"-\" \"SOClab-curl\"","decoder":{"name":"web-accesslog"},"data":{"protocol":"GET","srcip":"172.17.0.1","id":"200","url":"/vulnerabilities/fi/?page=../../../../../../etc/passwd"},"location":"/opt/dvwa-logs/access.log"}
+
+
+=== Windows endpoint: account tampering (agent 001 / WIN11-VICTIM / 192.168.64.3) ===
+# Generated with: net user labtest P@ssw0rd123! /add  &  net user labtest /delete
+# Decoder: windows_eventchannel (Security channel), forwarded by the Windows agent.
+
+Win event  Wazuh rule  Level  Description                          ATT&CK
+---------  ----------  -----  -----------------------------------  ----------------
+4720       60109       8      User account enabled or created      T1098
+4722       60109       8      User account enabled                 T1098
+4738       60110       8      User account changed                 T1098
+4726       60111       8      User account disabled or deleted     T1098, T1531
+
+--- Raw alert records (trimmed to key fields) ---
+
+{"rule":{"level":8,"description":"User account enabled or created","id":"60109","mitre":{"id":["T1098"],"tactic":["Persistence"],"technique":["Account Manipulation"]}},"agent":{"id":"001","name":"WIN11-VICTIM","ip":"192.168.64.3"},"decoder":{"name":"windows_eventchannel"},"data":{"win":{"system":{"eventID":"4720","channel":"Security","message":"A user account was created."},"eventdata":{"targetUserName":"labtest","subjectUserName":"WIN-G9BOI94ONG6$"}}}}
+{"rule":{"level":8,"description":"User account disabled or deleted","id":"60111","mitre":{"id":["T1098","T1531"],"tactic":["Persistence","Impact"],"technique":["Account Manipulation","Account Access Removal"]}},"agent":{"id":"001","name":"WIN11-VICTIM","ip":"192.168.64.3"},"decoder":{"name":"windows_eventchannel"},"data":{"win":{"system":{"eventID":"4726","channel":"Security","message":"A user account was deleted."},"eventdata":{"targetUserName":"labtest","subjectUserName":"WIN-G9BOI94ONG6$"}}}}

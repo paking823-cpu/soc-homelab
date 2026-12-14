@@ -63,7 +63,7 @@ All from the Kali box, against machines I own, authenticated to DVWA at security
 | 2 | **Reflected XSS** | manual (DVWA) | `<script>` payload echoed back into the page unescaped |
 | 3 | **Path traversal / LFI** | manual (DVWA) | Read `/etc/passwd` through `../../../../../../etc/passwd` |
 | 4 | **Recon** | nmap | Host discovery across `192.168.64.0/24` |
-| 5 | **Account tampering** | Windows CLI | Create and delete a local user (events 4720 / 4726) — runs when the Windows VM is powered on |
+| 5 | **Account tampering** | Windows CLI | Create and delete a local user; the SIEM alerted on both (4720 → rule 60109, 4726 → rule 60111) |
 
 The SQL injection returned the real credential table:
 
@@ -93,13 +93,15 @@ All three attacks raised alerts on the manager — real records in [evidence/waz
 
 ## MITRE ATT&CK mapping
 
-| Tactic | Technique | Lab activity |
-|---|---|---|
-| Reconnaissance | Active Scanning (T1595) | nmap host discovery and port scan |
-| Initial Access | Exploit Public-Facing Application (T1190) | SQL injection, XSS and path traversal against DVWA |
-| Credential Access | Unsecured Credentials (T1552) | Password hashes dumped from the users table |
-| Persistence | Create Account: Local Account (T1136.001) | Local user created on Windows (event 4720) |
-| Impact | Account Access Removal (T1531) | Local user deleted on Windows (event 4726) |
+| Tactic | Technique | Lab activity | Confirmed in SIEM |
+|---|---|---|---|
+| Reconnaissance | Active Scanning (T1595) | nmap host discovery | — |
+| Initial Access | Exploit Public-Facing Application (T1190) | SQLi, XSS, path traversal vs DVWA | rule 31106 |
+| Credential Access | Unsecured Credentials (T1552) | Password hashes dumped from the users table | via the SQLi above |
+| Persistence | Account Manipulation (T1098) | Local user created on Windows (4720) | rule 60109 |
+| Impact | Account Access Removal (T1531) | Local user deleted on Windows (4726) | rule 60111 |
+
+Note: Wazuh's default rules map the Windows account events to **T1098 (Account Manipulation)**, and the delete to **T1098 + T1531**. That is what the SIEM actually fired, so that is what I report, rather than the technique I might have picked by hand.
 
 ## Problems I hit and how I fixed them
 
