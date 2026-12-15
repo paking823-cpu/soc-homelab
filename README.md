@@ -53,7 +53,9 @@ flowchart LR
 - Ran **DVWA** (Damn Vulnerable Web Application) in Docker on Kali as a deliberately vulnerable target, published on port 80, with its Apache log bind-mounted to `/opt/dvwa-logs` on the Kali host.
 - Onboarded the DVWA web server's **access log as a new log source**: pointed the Kali agent's `localfile` config at `/opt/dvwa-logs/access.log` ([config](configs/kali-agent-localfile.xml)), so every request to DVWA is forwarded to the manager.
 
-![Agent enrollment: valid key received, then connected to the manager on 1514](screenshots/agent_connected.jpg)
+![Kali agent log: the top error is enrollment failing on 1515 while the manager was down; after a restart the agent gets a valid key (1515) and connects to the manager on 1514](screenshots/agent_connected.jpg)
+
+*Reading the log: the first line is the agent failing to reach the enrollment service on **1515** (the manager VM was suspended — see [troubleshooting](docs/troubleshooting.md)). After a restart it gets `Valid key received` on 1515, then `Connected to the server … 1514/tcp` — enrollment on 1515, log shipping on 1514.*
 
 ## Attacks I ran
 
